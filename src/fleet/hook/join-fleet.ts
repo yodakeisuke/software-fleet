@@ -15,7 +15,7 @@ type ShipTools = (ship: ShipName) => readonly FleetTool[]
 // skill とコマンドの名前は software-fleet:<ship>
 const shipOf = (name: string) => Boarding.ships().find(ship => name === `software-fleet:${ship}`)
 // 単独で起きた ship への指示。skill の本文は flagship とダッシュボードがある前提で書いてあるので、その差だけを伝える
-const aloneNote = (dashboard: string) => `fleet の URL が渡されていないので、flagship もダッシュボードもない単独で動く。専用の tool（report_status・set_links・revise_*）はまだ無いので、成果物はブランチ・自前の artifact・チャットに出す。flagship に上げる・flagship から届くとあることは、このセッションでユーザと直接やりとりする。他の ship と成果物を共有するとき、またはユーザがスマホで見たいと言ったときだけ、Artifact で ${dashboard} を capabilities { db: {}, comments: {}, assets: {} } で publish する（中身は読まない・書かない）。その URL がダッシュボードと共有の DB になり、専用の tool が出る。set_brief で依頼の要約を出し、それまでの成果物を専用の tool で出し直し、URL をユーザに伝える（他の ship はその URL で同じ fleet に乗る）。`
+const aloneNote = (dashboard: string, ship: ShipName) => `fleet の URL が渡されていないので、flagship のいない単独で動く。最初に Artifact で ${dashboard} を capabilities { db: {}, comments: {}, assets: {} } で publish する（中身は読まない・書かない）。それはどの fleet にも属さない、このセッションだけのページで、publish すると専用の tool（set_brief・report_status・set_links・revise_*）が出る。set_brief で依頼の要約を出し、成果物は skill のとおり専用の tool で出す（ページが地図などに描く）。URL は末尾に #${ship} を付けてユーザに伝える（${ship} の画面が直接開く）。flagship に上げる・flagship から届くとあることは、このセッションでユーザと直接やりとりする。`
 
 export const joinFleet = {
   // /set-afloat: flagship の tool を出す。登録した tool は次のプロンプト（この skill の展開）から呼べる
@@ -48,13 +48,13 @@ export const joinFleet = {
     await FleetDb.urlOf(call.args).either(url => board(engine, { url, role }, tools(role)), async () => false)
   },
 
-  // ユーザが /software-fleet:<ship> を打った。URL 付きならその fleet に乗る。URL がなければ単独で起き、LLM への指示を返す（fleet に乗るのは、共有か閲覧のために publish したとき）
+  // ユーザが /software-fleet:<ship> を打った。URL 付きならその fleet に乗る。URL がなければ単独で起き、このセッションだけのページを publish する指示を返す（publish したとき、その ship として乗る）
   typed: async (engine: Engine, call: { command: string; args: string }, tools: ShipTools, dashboard: string) => {
     const role = shipOf(call.command)
     if (role === undefined || (await engine.fleet()) !== undefined) return undefined
     return FleetDb.urlOf(call.args).either<Promise<string | undefined>>(async url => { await board(engine, { url, role }, tools(role)); return undefined }, async () => {
       await engine.goAlone(role)
-      return aloneNote(dashboard)
+      return aloneNote(dashboard, role)
     })
   },
 }

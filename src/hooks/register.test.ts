@@ -151,7 +151,7 @@ describe('register', () => {
     expect(state.get('fleet')).toEqual({ url: fleet, role: 'qa' })
   })
 
-  test('URL なしで打つと fleet なしの単独で起きる。後からダッシュボードを publish すると、その ship として乗り、set_brief も持つ', { timeoutMs: 15000 }, async ($, on) => {
+  test('URL なしで打つと fleet なしの単独で起き、このセッションだけのページを publish するよう指示する。publish すると、その ship として乗り、set_brief も持つ', { timeoutMs: 15000 }, async ($, on) => {
     const { registered, writes, state } = world(on)
     on('command.run', async () => ({}))
     // 実物の結果は core が text（LLM が読む文）を付ける
@@ -160,6 +160,8 @@ describe('register', () => {
     // 指示が名指しするダッシュボードのファイル
     const dashboard = /\S+\/skills\/flagship\/dashboard\.html/.exec(ran.context?.[0] ?? '')?.[0]
     expect(ran.context).toHaveLength(1)
+    // ページの URL に #coder を付けて伝えると、地図のある coder の画面が直接開く
+    expect(ran.context?.[0]).toContain('#coder')
     expect(registered).toEqual([])
     await $.tool.call({ tool: 'Artifact', file_path: dashboard })
     expect(state.get('fleet')).toEqual({ url: fleet, role: 'coder' })
